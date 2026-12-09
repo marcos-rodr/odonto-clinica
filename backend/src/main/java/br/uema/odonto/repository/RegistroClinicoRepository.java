@@ -5,5 +5,5 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.List;
 
 public interface RegistroClinicoRepository extends JpaRepository<RegistroClinico, Integer> {
-    List<RegistroClinico> findByProntuarioIdOrderByDataRegistroDesc(Integer prontuarioId);
+    List<RegistroClinico> findByProntuario_IdOrderByDataRegistroDesc(Integer prontuarioId);
 }

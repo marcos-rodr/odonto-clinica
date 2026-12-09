@@ -63,7 +63,7 @@ public class ProntuarioService {
     }
 
     public List<RegistroClinico> listarRegistros(Integer prontuarioId) {
-        return registroClinicoRepository.findByProntuarioIdOrderByDataRegistroDesc(prontuarioId);
+        return registroClinicoRepository.findByProntuario_IdOrderByDataRegistroDesc(prontuarioId);
     }
 
     @Transactional
@@ -94,7 +94,7 @@ public class ProntuarioService {
     }
 
     public List<AnexoProntuario> listarAnexos(Integer prontuarioId) {
-        return anexoProntuarioRepository.findByProntuarioIdOrderByDataUploadDesc(prontuarioId);
+        return anexoProntuarioRepository.findByProntuario_IdOrderByDataUploadDesc(prontuarioId);
     }
 
     @Transactional

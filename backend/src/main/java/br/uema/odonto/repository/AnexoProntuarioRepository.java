@@ -5,5 +5,5 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.List;
 
 public interface AnexoProntuarioRepository extends JpaRepository<AnexoProntuario, Integer> {
-    List<AnexoProntuario> findByProntuarioIdOrderByDataUploadDesc(Integer prontuarioId);
+    List<AnexoProntuario> findByProntuario_IdOrderByDataUploadDesc(Integer prontuarioId);
 }
