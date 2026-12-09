@@ -56,6 +56,7 @@ public class EstoqueService {
 
     @Transactional
     public Insumo criarInsumo(Insumo insumo) {
+        validarInsumo(insumo);
         Insumo salvo = insumoRepository.save(insumo);
         historicoService.registrar("insumos", salvo.getId(), Historico.TipoAcao.INSERT,
                 "Cadastro de insumo: " + salvo.getNome(), null, salvo);
@@ -66,6 +67,7 @@ public class EstoqueService {
     public Insumo atualizarInsumo(Integer id, Insumo dados) {
         Insumo existente = insumoRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Insumo não encontrado: " + id));
+        validarInsumo(dados);
         Insumo anterior = new Insumo();
         anterior.setId(existente.getId());
         anterior.setNome(existente.getNome());
@@ -83,13 +85,34 @@ public class EstoqueService {
         return salvo;
     }
 
+    /**
+     * Removes the insumo together with its lotes and alert history; both tables
+     * reference insumos by FK, so deleting the insumo alone fails.
+     */
     @Transactional
     public void excluirInsumo(Integer id) {
         Insumo existente = insumoRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Insumo não encontrado: " + id));
+        alertaRepository.excluirPorInsumo(id);
+        int lotesRemovidos = loteRepository.excluirPorInsumo(id);
         insumoRepository.delete(existente);
         historicoService.registrar("insumos", id, Historico.TipoAcao.DELETE,
-                "Exclusão de insumo: " + existente.getNome(), existente, null);
+                "Exclusão de insumo: " + existente.getNome() + " (" + lotesRemovidos + " lote(s) removido(s))",
+                existente, null);
+    }
+
+    private void validarInsumo(Insumo insumo) {
+        if (insumo.getNome() == null || insumo.getNome().isBlank()) {
+            throw new BusinessException("Informe o nome do insumo");
+        }
+        if (insumo.getUnidadeMedida() == null || insumo.getUnidadeMedida().isBlank()) {
+            throw new BusinessException("Informe a unidade de medida do insumo");
+        }
+        if (insumo.getQuantidadeMinima() == null || insumo.getQuantidadeMinima().compareTo(BigDecimal.ZERO) < 0) {
+            throw new BusinessException("A quantidade mínima não pode ser negativa");
+        }
+        insumo.setNome(insumo.getNome().trim());
+        insumo.setUnidadeMedida(insumo.getUnidadeMedida().trim());
     }
 
     // --- Estoque Agrupado & Lotes ---

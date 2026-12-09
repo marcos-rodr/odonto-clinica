@@ -2,6 +2,7 @@ package br.uema.odonto.repository;
 
 import br.uema.odonto.domain.entity.EstoqueLote;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import java.math.BigDecimal;
@@ -10,6 +11,10 @@ import java.util.List;
 
 public interface EstoqueLoteRepository extends JpaRepository<EstoqueLote, Integer> {
     List<EstoqueLote> findByInsumoIdOrderByDataValidadeAsc(Integer insumoId);
+
+    @Modifying
+    @Query("DELETE FROM EstoqueLote l WHERE l.insumo.id = :insumoId")
+    int excluirPorInsumo(@Param("insumoId") Integer insumoId);
 
     @Query("SELECT COALESCE(SUM(l.quantidadeDisponivel), 0) FROM EstoqueLote l " +
            "WHERE l.insumo.id = :insumoId AND l.dataValidade >= :hoje")
