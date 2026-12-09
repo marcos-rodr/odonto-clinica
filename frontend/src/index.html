@@ -5,6 +5,20 @@
   <title>OdontoCare — Sistema para Clínica Odontológica</title>
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <!-- Placeholder until a real OdontoCare logo exists (prevents the /favicon.ico 404) -->
+  <link rel="icon" href="data:,">
+  <script>
+    // Apply the saved (or OS-preferred) theme before first paint; ThemeService takes over after boot.
+    (function () {
+      var tema = null;
+      try { tema = localStorage.getItem('odonto_tema'); } catch (e) {}
+      if (tema !== 'light' && tema !== 'dark') {
+        tema = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      document.documentElement.setAttribute('data-theme', tema);
+    })();
+  </script>
 </head>
 <body>
   <app-root></app-root>

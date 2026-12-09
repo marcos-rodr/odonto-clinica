@@ -13,7 +13,7 @@ import { ApiService } from '../core/api.service';
       <div style="display:flex; gap:8px;">
         <button class="btn" [class.btn-primary]="tab==='historico'" [class.btn-secondary]="tab!=='historico'" (click)="tab='historico'">Histórico de Alterações</button>
         <button class="btn" [class.btn-primary]="tab==='usuarios'" [class.btn-secondary]="tab!=='usuarios'" (click)="tab='usuarios'">Usuários & Perfis</button>
-        <button class="btn btn-secondary" (click)="gerarBackup()">💾 Gerar Backup Agora</button>
+        <button class="btn btn-secondary" (click)="gerarBackup()">Gerar backup agora</button>
       </div>
     </div>
 
