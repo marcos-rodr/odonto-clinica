@@ -73,8 +73,11 @@ export class ApiService {
   getEstoqueAgrupado() { return this.http.get<any[]>('/api/estoque'); }
   getLotesVencendo() { return this.http.get<any[]>('/api/estoque/vencendo'); }
   createInsumo(data: any) { return this.http.post<any>('/api/insumos', data); }
+  updateInsumo(id: number, data: any) { return this.http.put<any>(`/api/insumos/${id}`, data); }
+  deleteInsumo(id: number) { return this.http.delete(`/api/insumos/${id}`); }
   addLote(insumoId: number, data: any) { return this.http.post<any>(`/api/estoque/insumos/${insumoId}/lotes`, data); }
   updateLote(loteId: number, data: any) { return this.http.put<any>(`/api/estoque/lotes/${loteId}`, data); }
+  deleteLote(loteId: number) { return this.http.delete(`/api/estoque/lotes/${loteId}`); }
   getAlertas() { return this.http.get<any[]>('/api/alertas-estoque'); }
   verificarAlertas() { return this.http.post<any>('/api/alertas-estoque/verificar', {}); }
   reenviarAlerta(id: number) { return this.http.post<any>(`/api/alertas-estoque/${id}/reenviar`, {}); }
