@@ -1,5 +1,6 @@
 package br.uema.odonto.domain.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
 
@@ -17,6 +18,8 @@ public class Usuario {
     @Column(nullable = false, unique = true, length = 150)
     private String email;
 
+    // BCrypt hash: must never be serialized (it leaked through Historico.usuario).
+    @JsonIgnore
     @Column(nullable = false, length = 255)
     private String senha;
 
