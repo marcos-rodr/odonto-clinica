@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -15,7 +16,10 @@ import static org.hamcrest.Matchers.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest
+@SpringBootTest(properties = {
+        "app.upload-dir=target/test-uploads",
+        "app.backup-dir=target/test-backups"
+})
 @AutoConfigureMockMvc
 class OdontoIntegrationTests {
 
@@ -166,6 +170,148 @@ class OdontoIntegrationTests {
                         .content(agConflito))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message", containsString("Já existe um agendamento")));
+    }
+
+    @Test
+    void naoDeveExporHashDeSenhaNaAuditoria() throws Exception {
+        // Gera uma entrada de auditoria vinculada ao admin
+        mockMvc.perform(post("/api/pacientes")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"Auditoria Teste\",\"cpf\":\"741.852.963-00\",\"dataNascimento\":\"1970-07-07\"}"))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(get("/api/historico")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].usuario.email", hasItem("admin@clinica.com")))
+                .andExpect(jsonPath("$..senha").doesNotExist());
+    }
+
+    @Test
+    void deveListarRegistrosClinicosEAnexosDoProntuario() throws Exception {
+        MvcResult pacRes = mockMvc.perform(post("/api/pacientes")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"nome":"José Prontuário","cpf":"321.654.987-00","dataNascimento":"1980-01-20"}
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn();
+        int pacienteId = objectMapper.readTree(pacRes.getResponse().getContentAsString()).get("id").asInt();
+
+        MvcResult prRes = mockMvc.perform(get("/api/prontuarios/paciente/" + pacienteId)
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        int prontuarioId = objectMapper.readTree(prRes.getResponse().getContentAsString()).get("id").asInt();
+
+        mockMvc.perform(post("/api/prontuarios/" + prontuarioId + "/registros")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"procedimentoId\":1,\"descricao\":\"Profilaxia realizada sem intercorrências\"}"))
+                .andExpect(status().isCreated());
+
+        // Regressão: a listagem serializava o proxy LAZY de Prontuario e respondia 500
+        mockMvc.perform(get("/api/prontuarios/" + prontuarioId + "/registros")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].descricao").value("Profilaxia realizada sem intercorrências"))
+                .andExpect(jsonPath("$[0].procedimento.nome").value("Limpeza e Profilaxia"))
+                .andExpect(jsonPath("$[0].prontuarioId").value(prontuarioId));
+
+        mockMvc.perform(multipart("/api/prontuarios/" + prontuarioId + "/anexos")
+                        .file(new MockMultipartFile("file", "raio-x.png", "image/png", new byte[]{1, 2, 3}))
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(get("/api/prontuarios/" + prontuarioId + "/anexos")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].nomeArquivo").value("raio-x.png"))
+                .andExpect(jsonPath("$[0].prontuarioId").value(prontuarioId))
+                // o caminho físico no servidor não deve vazar para o cliente
+                .andExpect(jsonPath("$[0].caminhoArquivo").doesNotExist());
+    }
+
+    @Test
+    void deveEditarEExcluirInsumoMesmoComLotesEAlertas() throws Exception {
+        MvcResult insRes = mockMvc.perform(post("/api/insumos")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"Máscaras\",\"unidadeMedida\":\"20\",\"quantidadeMinima\":5}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        int insumoId = objectMapper.readTree(insRes.getResponse().getContentAsString()).get("id").asInt();
+
+        // Lote abaixo do mínimo -> gera registros em alertas_estoque (FK para o insumo)
+        MvcResult loteRes = mockMvc.perform(post("/api/estoque/insumos/" + insumoId + "/lotes")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"quantidadeDisponivel\":2,\"dataValidade\":\"2027-07-23\",\"prazoAvisoDias\":20}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        int loteId = objectMapper.readTree(loteRes.getResponse().getContentAsString()).get("id").asInt();
+
+        // Editar insumo (corrigir unidade)
+        mockMvc.perform(put("/api/insumos/" + insumoId)
+                        .header("Authorization", "Bearer " + recepToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"Máscaras descartáveis\",\"unidadeMedida\":\"caixa\",\"quantidadeMinima\":1}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.unidadeMedida").value("caixa"));
+
+        // Dados inválidos são recusados com mensagem clara
+        mockMvc.perform(put("/api/insumos/" + insumoId)
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\" \",\"unidadeMedida\":\"caixa\",\"quantidadeMinima\":-1}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message", containsString("nome")));
+
+        // Editar lote (validade + prazo) recalcula a data de aviso
+        mockMvc.perform(put("/api/estoque/lotes/" + loteId)
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"quantidadeDisponivel\":3,\"dataValidade\":\"2027-08-31\",\"prazoAvisoDias\":30}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dataAviso").value("2027-08-01"));
+
+        // Apenas ADMIN exclui
+        mockMvc.perform(delete("/api/insumos/" + insumoId)
+                        .header("Authorization", "Bearer " + recepToken))
+                .andExpect(status().isForbidden());
+
+        // Excluir insumo remove também seus lotes e alertas (antes: 409 por FK)
+        mockMvc.perform(delete("/api/insumos/" + insumoId)
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/api/estoque")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.insumoId == " + insumoId + ")]").isEmpty());
+    }
+
+    @Test
+    void deveExcluirLote() throws Exception {
+        MvcResult loteRes = mockMvc.perform(post("/api/estoque/insumos/3/lotes")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"quantidadeDisponivel\":1,\"dataValidade\":\"2027-01-31\"}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        int loteId = objectMapper.readTree(loteRes.getResponse().getContentAsString()).get("id").asInt();
+
+        mockMvc.perform(delete("/api/estoque/lotes/" + loteId)
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/api/estoque")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(jsonPath("$[?(@.insumoId == 3)].lotes[?(@.id == " + loteId + ")]").isEmpty());
     }
 
     @Test
