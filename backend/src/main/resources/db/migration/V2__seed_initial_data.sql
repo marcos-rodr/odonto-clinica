@@ -1,7 +1,6 @@
 -- ============================================================================
--- Dados iniciais (Seed) - Sistema para Clínica Odontológica
+-- Flyway V2 - Dados iniciais (Seed) - Sistema para Clínica Odontológica
 -- ============================================================================
-USE `clinica_odontologica`;
 
 INSERT IGNORE INTO `perfis` (`id`, `nome`) VALUES
   (1, 'ADMIN'),
@@ -10,9 +9,9 @@ INSERT IGNORE INTO `perfis` (`id`, `nome`) VALUES
 
 -- Senha padrão para todos os usuários de demonstração: "123456" (BCrypt)
 INSERT IGNORE INTO `usuarios` (`id`, `nome`, `email`, `senha`, `perfil_id`, `ativo`) VALUES
-  (1, 'Administrador Sistema', 'admin@clinica.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 1, 1),
-  (2, 'Dra. Mariana Silva', 'mariana@clinica.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 2, 1),
-  (3, 'Carlos Recepção', 'recepcao@clinica.com', '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', 3, 1);
+  (1, 'Administrador Sistema', 'admin@clinica.com', '$2a$10$B/P8s0k2mTVuoFqjYeeKfeOErJ5YToYSyCWIRkbDbPnI3.ytx4mru', 1, 1),
+  (2, 'Dra. Mariana Silva', 'mariana@clinica.com', '$2a$10$B/P8s0k2mTVuoFqjYeeKfeOErJ5YToYSyCWIRkbDbPnI3.ytx4mru', 2, 1),
+  (3, 'Carlos Recepção', 'recepcao@clinica.com', '$2a$10$B/P8s0k2mTVuoFqjYeeKfeOErJ5YToYSyCWIRkbDbPnI3.ytx4mru', 3, 1);
 
 INSERT IGNORE INTO `especialidades` (`id`, `nome`) VALUES
   (1, 'Endodontia'),

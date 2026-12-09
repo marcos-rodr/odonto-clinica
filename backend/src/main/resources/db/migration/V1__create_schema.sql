@@ -1,13 +1,12 @@
 -- ============================================================================
--- Sistema para Clínica Odontológica - Schema Base (DER_p2.mwb)
+-- Flyway V1 - Sistema para Clínica Odontológica - Schema Base (DER_p2.mwb)
 -- Banco de Dados: MySQL 8.0+
+--
+-- Migração versionada: NUNCA edite este arquivo depois de aplicado.
+-- Alterações de schema entram em um novo arquivo V<n>__descricao.sql.
+-- O banco (e seu charset/collation padrão) é criado pelo container `db`,
+-- por isso não há CREATE DATABASE / USE aqui.
 -- ============================================================================
-
-CREATE DATABASE IF NOT EXISTS `clinica_odontologica`
-  DEFAULT CHARACTER SET utf8mb4
-  COLLATE utf8mb4_unicode_ci;
-
-USE `clinica_odontologica`;
 
 -- 1. Perfis de Acesso
 CREATE TABLE IF NOT EXISTS `perfis` (
