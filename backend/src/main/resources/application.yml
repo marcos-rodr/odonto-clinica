@@ -1,0 +1,39 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: odonto-backend
+  profiles:
+    active: ${SPRING_PROFILE:h2}
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 25MB
+  mail:
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:1025}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: false
+          starttls:
+            enable: false
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:OdontoClinicaSecretKeyForJwtAuthenticationMinimum256BitsLong2026!}
+    expiration-ms: 86400000
+  upload-dir: ${UPLOAD_DIR:./uploads}
+  backup-dir: ${BACKUP_DIR:./backups}
+  alerta:
+    cooldown-horas: 24
+    cron: "0 0 * * * *"
+
+springdoc:
+  api-docs:
+    path: /api-docs
+  swagger-ui:
+    path: /swagger-ui.html
