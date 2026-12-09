@@ -1,29 +1,92 @@
+# OdontoCare - full stack in one command:
+#
+#   docker compose up --build
+#
+#   Frontend .......... http://localhost:4200
+#   API / Swagger ..... http://localhost:8080/swagger-ui.html
+#   MailHog (e-mails) . http://localhost:8025
+#
+# Startup order is enforced by healthchecks: db -> backend (Flyway migrates) -> frontend.
+# Every ${VAR:-default} can be overridden in a .env file (see .env.example).
+
+name: odonto-clinica
+
 services:
-  mysql:
-    image: mysql:8.0
-    container_name: odonto-mysql
+  # ---------------------------------------------------------------- persistence
+  db:
+    build: ./database
+    image: odonto-clinica/db:local
     restart: unless-stopped
     environment:
-      MYSQL_ROOT_PASSWORD: root
-      MYSQL_DATABASE: clinica_odontologica
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root}
+      MYSQL_DATABASE: ${DB_NAME:-clinica_odontologica}
+      MYSQL_USER: ${DB_USER:-odonto}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-odonto}
+      TZ: ${TZ:-America/Sao_Paulo}
     ports:
-      - "3306:3306"
+      # 3307 on the host so it doesn't clash with a locally installed MySQL
+      - "${MYSQL_PORT:-3307}:3306"
     volumes:
-      - mysql_data:/var/lib/mysql
-      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
-      - ./database/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+      - db_data:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-proot"]
-      interval: 10s
+      # TCP ping (not the socket) so the check stays red while the image's
+      # first-run init server is up with --skip-networking.
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u\"$$MYSQL_USER\" -p\"$$MYSQL_PASSWORD\" --silent"]
+      interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 30
+      start_period: 20s
 
   mailhog:
-    image: mailhog/mailhog:latest
-    container_name: odonto-mailhog
+    image: mailhog/mailhog:v1.0.1
+    restart: unless-stopped
     ports:
-      - "1025:1025"
-      - "8025:8025"
+      - "${MAILHOG_SMTP_PORT:-1025}:1025"
+      - "${MAILHOG_UI_PORT:-8025}:8025"
+
+  # -------------------------------------------------------------------- backend
+  backend:
+    build: ./backend
+    image: odonto-clinica/backend:local
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      mailhog:
+        condition: service_started
+    environment:
+      SPRING_PROFILE: mysql
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_NAME: ${DB_NAME:-clinica_odontologica}
+      DB_USER: ${DB_USER:-odonto}
+      DB_PASSWORD: ${DB_PASSWORD:-odonto}
+      MAIL_HOST: mailhog
+      MAIL_PORT: 1025
+      JWT_SECRET: ${JWT_SECRET:-dev-only-jwt-secret-change-me-in-env-file-0123456789}
+      TZ: ${TZ:-America/Sao_Paulo}
+    ports:
+      - "${BACKEND_PORT:-8080}:8080"
+    volumes:
+      - backend_data:/app/data   # prontuário uploads + JSON backups
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8080/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+
+  # ------------------------------------------------------------------- frontend
+  frontend:
+    build: ./frontend
+    image: odonto-clinica/frontend:local
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${FRONTEND_PORT:-4200}:80"
 
 volumes:
-  mysql_data:
+  db_data:
+  backend_data:

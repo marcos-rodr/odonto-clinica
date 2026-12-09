@@ -1,0 +1,9 @@
+[mysqld]
+# Same defaults the old schema.sql set with CREATE DATABASE, so the database
+# created from MYSQL_DATABASE matches the tables' utf8mb4_unicode_ci collation.
+character-set-server = utf8mb4
+collation-server     = utf8mb4_unicode_ci
+
+# Flyway runs as the non-root application user. With binary logging on
+# (the MySQL 8 default), creating the V1 triggers needs this flag or SUPER.
+log_bin_trust_function_creators = 1

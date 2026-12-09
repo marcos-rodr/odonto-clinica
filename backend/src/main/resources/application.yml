@@ -32,6 +32,16 @@ app:
     cooldown-horas: 24
     cron: "0 0 * * * *"
 
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  health:
+    # MailHog being down should not mark the API as unhealthy
+    mail:
+      enabled: false
+
 springdoc:
   api-docs:
     path: /api-docs
